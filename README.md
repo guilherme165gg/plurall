@@ -1,80 +1,108 @@
-# Export de atividades do Maestro (Plurall) via GitHub Codespaces
+# PlurallScraper (adaptado para GitHub Codespaces)
 
-Este projeto roda um script Playwright dentro de um Codespace, com uma
-**tela gráfica virtual (noVNC)**, para que você possa logar normalmente
-no Plurall (sem passar sua senha para nenhum script ou IA) e extrair a
-lista de atividades da aba **Maestro → Alertas** para um CSV/Excel.
+Script que entra na aba **Maestro** do Plurall, percorre disciplina por
+disciplina, cria uma pasta para cada conteúdo/atividade, baixa arquivos
+anexados, tira um screenshot de cada atividade e, ao final, gera uma
+**planilha (CSV/Excel) com todas as atividades encontradas**.
 
-## 1. Subir isso como repositório
+Baseado no projeto [StarlightLumia/PlurallScraper](https://github.com/StarlightLumia/PlurallScraper)
+(MIT License — veja `LICENSE`). Adaptações feitas nesta cópia:
 
-1. Crie um repositório novo e privado no GitHub (ex.: `plurall-export`).
-2. Suba estes arquivos (`.devcontainer/devcontainer.json`, `requirements.txt`,
-   `plurall_maestro_export.py`, este `README.md`) para a raiz do repositório.
+- Removidos os caminhos absolutos do Windows cravados no script original
+  (`C:\Users\stardust\...`), que impediam o código de rodar em qualquer
+  outro computador ou sistema operacional. Agora tudo é relativo à pasta
+  do projeto (`./downloads`, `./plurallSubjects`).
+- Adicionado `exportar_atividades_csv()` em `plurallScraper.py`: depois de
+  mapear as disciplinas e conteúdos, gera `atividades_plurall.csv` (e
+  `.xlsx`, se `pandas`/`openpyxl` estiverem instalados) com uma linha por
+  atividade: disciplina, conteúdo e nome da atividade.
+- Credenciais fora do código: ficam em `creds.py` (que está no
+  `.gitignore`, nunca vai para o GitHub) ou em variáveis de ambiente.
+- Devcontainer com **desktop virtual (noVNC)**, para você ver o Firefox
+  abrindo e acompanhar o scraper rodando dentro do Codespace.
+
+## ⚠️ Sobre colocar sua senha no script
+
+Este scraper usa Selenium para **digitar seu usuário e senha automaticamente**
+no formulário de login do Plurall — isso é diferente de um login manual.
+Pontos importantes antes de usar:
+
+- Suas credenciais ficam só no seu `creds.py` local (git-ignorado) ou em
+  variáveis de ambiente da sua própria máquina/Codespace. Elas não passam
+  por mim (a IA) em nenhum momento — eu nunca vejo nem armazeno sua senha.
+- Automatizar login no Plurall pode não ser exatamente o uso "normal"
+  previsto pelos Termos de Uso da plataforma; isso é uma conta sua, uso
+  pessoal, mas a responsabilidade por usar é sua.
+- Se preferir não guardar a senha em arquivo nenhum, dá para adaptar
+  `plurallScraper.py` para fazer login manual (abrir a página e esperar
+  você digitar, como no script Playwright que te mandei antes) — é só
+  pedir que eu faço essa variação.
+
+## 1. Credenciais
+
+```bash
+cp creds_example.py creds.py
+```
+
+Edite `creds.py` e preencha `email` e `password` com os seus dados.
+
+(Alternativa sem arquivo: exporte `PLURALL_EMAIL` e `PLURALL_PASSWORD` como
+variáveis de ambiente antes de rodar `run.py`.)
 
 ## 2. Abrir o Codespace
 
-1. No repositório, clique em **Code → Codespaces → Create codespace on main**.
-2. Aguarde o build do devcontainer (ele instala Python, Playwright, Chromium
-   e o ambiente de desktop virtual). Isso leva alguns minutos na primeira vez.
+No GitHub: **Code → Codespaces → Create codespace on main**. O devcontainer
+instala Python, Selenium, Firefox, geckodriver e o desktop virtual
+automaticamente (demora alguns minutos na primeira vez — acompanhe pela
+aba **Terminal** do VS Code, rodando `.devcontainer/setup.sh`).
 
-## 3. Abrir a tela gráfica (desktop virtual)
+## 3. Abrir a tela gráfica (para ver o Firefox rodando)
 
-1. Na aba **Ports** do Codespace (painel inferior do VS Code web), procure a
-   porta **6080** e clique no ícone de globo para abrir no navegador.
-2. Isso abre um desktop Linux simples dentro da aba do navegador (noVNC). A
-   senha, se pedida, é `vscode` (definida no `devcontainer.json` — troque por
-   outra antes de usar, se quiser).
+Na aba **Ports**, abra a porta **6080** no navegador (ícone de globo). Isso
+mostra um desktop Linux simples dentro do navegador (senha `vscode` — troque
+isso em `.devcontainer/devcontainer.json` antes de usar de verdade).
 
-## 4. Rodar o script
+## 4. Rodar
 
-No terminal do Codespace (não no desktop virtual):
-
-```bash
-python plurall_maestro_export.py --xlsx
-```
-
-Isso abre uma janela do Chromium **dentro do desktop virtual** (aba da porta
-6080). Vá até essa aba:
-
-1. Faça login no Plurall normalmente (usuário/senha, Google, etc. — tudo
-   digitado por você, direto na página real do Plurall).
-2. Navegue até o menu lateral → **Maestro** → aba **Alertas**.
-3. Volte ao terminal e aperte **ENTER** quando a lista de atividades estiver
-   visível na tela.
-
-O script extrai o texto da página e gera:
-
-- `atividades_plurall.csv`
-- `atividades_plurall.xlsx` (por causa do `--xlsx`)
-
-Baixe esses arquivos pelo explorador de arquivos do Codespace (botão direito
-→ Download), ou rode `code atividades_plurall.csv` para abrir no editor.
-
-## Limitações e próximos ajustes
-
-Como ninguém (nem eu, nem o script) tem acesso prévio à sua conta logada,
-a extração usa uma heurística baseada no **texto visível** da página e nos
-títulos de seção que o Plurall usa ("Atividades que vencem em breve",
-"Atividades não realizadas", "Atividades corrigidas", "Atividades vencidas").
-Pode não separar perfeitamente disciplina/título/prazo em colunas distintas
-na primeira tentativa.
-
-Se a extração não ficar boa:
+No terminal do Codespace:
 
 ```bash
-python plurall_maestro_export.py --dump-html
+python run.py
 ```
 
-Isso salva `plurall_maestro_dump.html` com o HTML real da página — envie
-esse arquivo (ou um trecho com uma atividade) para refinar os seletores do
-script e deixar a extração mais precisa (colunas separadas por disciplina,
-título, prazo, status).
+Uma janela do Firefox abre dentro da tela virtual (porta 6080) e o script:
 
-## Segurança
+1. Faz login automaticamente com as credenciais de `creds.py`.
+2. Abre o Maestro e entra na aba Disciplinas.
+3. Para cada disciplina, mapeia os conteúdos e atividades, cria as pastas
+   correspondentes em `./plurallSubjects/`, baixa arquivos anexados e tira
+   screenshot de cada atividade.
+4. No final, gera `atividades_plurall.csv` (e `.xlsx`) na raiz do projeto
+   com a lista de todas as atividades encontradas.
 
-- O script nunca lê, armazena ou transmite sua senha — o login é feito por
-  você, manualmente, na janela real do navegador.
-- A sessão fica isolada dentro do seu próprio Codespace privado.
-- Revise o `devcontainer.json` e troque a senha padrão do VNC (`vscode`)
-  antes de usar, especialmente se o Codespace ou a porta forem expostos
-  publicamente.
+Baixe os arquivos pelo explorador do Codespace (botão direito → Download),
+ou copie a pasta `plurallSubjects/` inteira se quiser o backup completo
+(com os anexos e screenshots).
+
+## Ajustando parâmetros
+
+Em `run.py`:
+
+- `cut_subjects=10`: no projeto original, os primeiros itens da lista de
+  disciplinas eram atalhos/propaganda, não disciplinas de verdade — esse
+  número pula esses itens. Ajuste conforme o que aparecer na sua conta.
+- `max_number_of_pages=6`: quantas vezes rola a tela para carregar mais
+  conteúdo/atividades por disciplina. Aumente se sua lista for longa e
+  algumas atividades não aparecerem no CSV final.
+
+## Se os seletores não baterem
+
+O Plurall pode ter mudado o HTML desde que o projeto original foi escrito.
+Se o script travar em algum `find_element`, rode manualmente com a tela
+virtual aberta, veja em qual tela ele parou, e me mande:
+
+- a mensagem de erro completa, e
+- um screenshot ou o HTML daquele trecho da página (clique direito →
+  Inspecionar → Copiar → Copiar elemento, no Firefox do desktop virtual).
+
+Assim eu ajusto o seletor CSS correspondente em `plurallScraper.py`.
